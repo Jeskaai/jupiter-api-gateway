@@ -1,21 +1,34 @@
 package main
 
 import (
-	"fmt"
-	"log"
-	"net/http"
+	"github.com/gin-gonic/gin"
+
+	"github.com/Jeskaai/jupiter-api-gateway/internal/database"
+	"github.com/Jeskaai/jupiter-api-gateway/internal/handlers"
+	"github.com/Jeskaai/jupiter-api-gateway/internal/middleware"
+	"github.com/Jeskaai/jupiter-api-gateway/pkg/models"
 )
 
 func main() {
-	fmt.Println("🚀 Iniciando Júpiter API Gateway en el puerto 8080...")
+	r := gin.Default()
 
-	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status": "ok", "service": "jupiter-api-gateway"}`))
+	// Connect DB
+	database.ConnectDatabase()
+
+	// Auto migrate
+	database.DB.AutoMigrate(&models.User{})
+
+	// Public routes
+	r.POST("/api/v1/auth/register", handlers.Register)
+	r.POST("/api/v1/auth/login", handlers.Login)
+
+	// Protected routes
+	protected := r.Group("/api/v1")
+	protected.Use(middleware.JWTAuthMiddleware())
+
+	protected.GET("/profile", func(c *gin.Context) {
+		c.JSON(200, gin.H{"message": "Protected route"})
 	})
 
-	if err := http.ListenAndServe(":8080", nil); err != nil {
-		log.Fatalf("Error al arrancar el servidor: %v", err)
-	}
+	r.Run(":8080")
 }

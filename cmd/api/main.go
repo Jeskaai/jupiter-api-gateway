@@ -1,6 +1,8 @@
 package main
 
 import (
+	"log"
+
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 
@@ -11,27 +13,35 @@ import (
 )
 
 func main() {
-	// Cargar variables de entorno
 	godotenv.Load()
 
 	r := gin.Default()
 
-	// Conectar DB
-	database.ConnectDatabase()
+	// DB
+	db, err := database.ConnectDatabase()
+	if err != nil {
+		log.Fatal("Error connecting to database:", err)
+	}
 
-	// Migrar modelo
-	database.DB.AutoMigrate(&models.User{})
+	db.AutoMigrate(&models.User{})
 
-	// Rutas públicas
-	r.POST("/api/v1/auth/register", handlers.Register)
-	r.POST("/api/v1/auth/login", handlers.Login)
+	// Inject dependencies
+	authHandler := handlers.NewAuthHandler(db)
 
-	// Rutas protegidas
+	// Public routes
+	r.POST("/api/v1/auth/register", authHandler.Register)
+	r.POST("/api/v1/auth/login", authHandler.Login)
+
+	// Protected routes
 	protected := r.Group("/api/v1")
 	protected.Use(middleware.JWTAuthMiddleware())
 
 	protected.GET("/profile", func(c *gin.Context) {
-		c.JSON(200, gin.H{"message": "Protected route"})
+		userID, _ := c.Get("user_id")
+		c.JSON(200, gin.H{
+			"message": "Protected route",
+			"user_id": userID,
+		})
 	})
 
 	r.Run(":8080")

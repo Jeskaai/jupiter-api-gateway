@@ -1,1 +1,23 @@
+Binaries
+
+/bin/
+/build/
+*.exe
+*.out
+
+Go workspace
+
+go.work
+go.work.sum
+
+Environment variables
+
 .env
+
+Logs
+
+*.log
+
+OS files
+
+.DS_Store
